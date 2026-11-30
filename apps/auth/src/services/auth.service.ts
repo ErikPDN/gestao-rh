@@ -5,6 +5,7 @@ import { Usuario } from '../entities/usuario.entity.js';
 import {
   AuthResponse,
   CreateUsuarioDto,
+  FuncionarioResponse,
   LoginDto,
   LogoutResponse,
   UsuarioResponse,
@@ -15,7 +16,12 @@ import * as argon2 from 'argon2';
 import { RpcException } from '@nestjs/microservices';
 import { status } from '@grpc/grpc-js';
 import { RefreshToken } from '../entities/refresh-token.entity.js';
-import { IsNull, Repository } from 'typeorm';
+import { In, IsNull, Not, Repository } from 'typeorm';
+import {
+  GetAvataresResponse,
+  UploadAvatarResponse,
+} from '@app/contracts/auth/grpc/proto/auth.js';
+import { StorageService } from '../storage/storage.service.js';
 
 @Injectable()
 export class AuthService {
@@ -28,6 +34,7 @@ export class AuthService {
     private readonly refreshTokenRepository: Repository<RefreshToken>,
     private readonly tokenService: TokenService,
     private readonly funcionarioClient: FuncionarioClientService,
+    private readonly storageService: StorageService,
   ) {}
 
   async criarUsuario(dto: CreateUsuarioDto): Promise<UsuarioResponse> {
@@ -173,7 +180,111 @@ export class AuthService {
       throw this.error(status.NOT_FOUND, 'Usuário não encontrado.');
     }
 
-    return this.toUsuarioResponse(usuario);
+    let funcionario: FuncionarioResponse | undefined;
+
+    if (usuario.funcionarioId) {
+      funcionario = await this.funcionarioClient.getFuncionario(
+        usuario.funcionarioId,
+      );
+
+      if (funcionario.dataDemissao) {
+        throw this.error(
+          status.FAILED_PRECONDITION,
+          'Funcionário está desligado e não pode ter usuário',
+        );
+      }
+    }
+
+    return this.toUsuarioResponse(usuario, funcionario);
+  }
+
+  async alterarSenha(id: string, senhaAtual: string, senhaNova: string) {
+    const usuario = await this.usuarioRepository.findOne({ where: { id } });
+
+    if (!usuario || !usuario.ativo) {
+      throw this.error(status.NOT_FOUND, 'Usuário não encontrado.');
+    }
+
+    if (!(await argon2.verify(usuario.senhaHash, senhaAtual))) {
+      throw this.error(status.PERMISSION_DENIED, 'Senha atual incorreta.');
+    }
+
+    if (senhaAtual === senhaNova) {
+      throw this.error(
+        status.INVALID_ARGUMENT,
+        'A nova senha deve ser diferente da senha atual.',
+      );
+    }
+
+    usuario.senhaHash = await argon2.hash(senhaNova);
+    await this.usuarioRepository.save(usuario);
+
+    await this.refreshTokenRepository.update(
+      { usuarioId: usuario.id, revokedAt: IsNull() },
+      { revokedAt: new Date() },
+    );
+  }
+
+  async updateAvatar(
+    usuarioId: string,
+    conteudo: Uint8Array,
+    contentType: string,
+  ): Promise<UploadAvatarResponse> {
+    const usuario = await this.usuarioRepository.findOne({
+      where: { id: usuarioId },
+    });
+
+    if (!usuario) {
+      throw this.error(status.NOT_FOUND, 'Usuário não encontrado.');
+    }
+
+    const ext = contentType.split('/')[1];
+    const avatarKey = `${usuarioId}/${randomUUID()}.${ext}`;
+
+    await this.storageService.upload(avatarKey, conteudo, contentType);
+
+    await this.usuarioRepository.update(usuarioId, { avatarKey });
+
+    if (usuario.avatarKey) {
+      await this.storageService.delete(usuario.avatarKey);
+    }
+
+    return { avatarUrl: await this.storageService.getUrl(avatarKey) };
+  }
+
+  async deleteAvatar(usuarioId: string): Promise<void> {
+    const usuario = await this.usuarioRepository.findOne({
+      where: { id: usuarioId },
+    });
+
+    if (!usuario) {
+      throw this.error(status.NOT_FOUND, 'Usuário não encontrado.');
+    }
+
+    if (!usuario.avatarKey) return;
+
+    await this.usuarioRepository.update(usuarioId, { avatarKey: null });
+    await this.storageService.delete(usuario.avatarKey);
+  }
+
+  async getAvatares(funcionarioIds: string[]): Promise<GetAvataresResponse> {
+    if (!funcionarioIds.length) return { avatares: [] };
+
+    const usuarios = await this.usuarioRepository.find({
+      where: {
+        funcionarioId: In(funcionarioIds),
+        avatarKey: Not(IsNull()),
+      },
+    });
+
+    return {
+      avatares: await Promise.all(
+        usuarios.map(async (usuario) => ({
+          funcionarioId: usuario.funcionarioId!,
+          avatarUrl: await this.storageService.getUrl(usuario.avatarKey!),
+        })),
+      ),
+    };
   }
 
   private async revokeFamily(familyId: string) {
@@ -201,20 +312,36 @@ export class AuthService {
       }),
     );
 
+    let funcionario: FuncionarioResponse | undefined;
+    if (usuario.funcionarioId) {
+      funcionario = await this.funcionarioClient.getFuncionario(
+        usuario.funcionarioId,
+      );
+    }
+
     return {
       accessToken: await this.tokenService.signAccessToken(usuario),
       refreshToken: token,
       expiresIn: this.tokenService.accessTtlSeconds,
-      usuario: this.toUsuarioResponse(usuario),
+      usuario: await this.toUsuarioResponse(usuario, funcionario),
     };
   }
 
-  private toUsuarioResponse(usuario: Usuario): UsuarioResponse {
+  private async toUsuarioResponse(
+    usuario: Usuario,
+    funcionario?: FuncionarioResponse,
+  ): Promise<UsuarioResponse> {
     return {
       id: usuario.id,
       email: usuario.email,
       roles: usuario.roles,
       funcionarioId: usuario.funcionarioId ?? '',
+      nome: funcionario?.nome,
+      avatarUrl: usuario.avatarKey
+        ? await this.storageService.getUrl(usuario.avatarKey)
+        : undefined,
+      cargo: funcionario?.cargo,
+      departamento: funcionario?.departamento,
     };
   }
 

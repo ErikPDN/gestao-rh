@@ -1,4 +1,5 @@
 import {
+  AlterarSenhaDto,
   AUTH_PACKAGE_NAME,
   AUTH_SERVICE_NAME,
   AuthServiceClient,
@@ -38,5 +39,31 @@ export class AuthenticationService implements OnModuleInit {
 
   getUsuario(id: string) {
     return firstValueFrom(this.authService.getUsuario({ id }));
+  }
+
+  alterarSenha(id: string, dto: AlterarSenhaDto) {
+    return firstValueFrom(this.authService.alterarSenha({ id, ...dto }));
+  }
+
+  uploadAvatar(usuarioId: string, file: Express.Multer.File) {
+    return firstValueFrom(
+      this.authService.uploadAvatar({
+        usuarioId,
+        conteudo: file.buffer,
+        contentType: file.mimetype,
+      }),
+    );
+  }
+
+  deleteAvatar(usuarioId: string) {
+    return firstValueFrom(this.authService.deleteAvatar({ usuarioId }));
+  }
+
+  async getAvatares(funcionarioIds: string[]) {
+    const { avatares } = await firstValueFrom(
+      this.authService.getAvatares({ funcionarioIds }),
+    );
+
+    return new Map(avatares.map((a) => [a.funcionarioId, a.avatarUrl]));
   }
 }

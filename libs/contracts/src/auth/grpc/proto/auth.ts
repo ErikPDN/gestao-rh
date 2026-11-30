@@ -27,6 +27,46 @@ export interface LogoutResponse {
   success: boolean;
 }
 
+export interface AlterarSenhaRequest {
+  /** vem do JWT(sub), nunca do body */
+  id: string;
+  senhaAtual: string;
+  senhaNova: string;
+}
+
+export interface AlterarSenhaResponse {
+}
+
+export interface UploadAvatarRequest {
+  usuarioId: string;
+  conteudo: Uint8Array;
+  contentType: string;
+}
+
+export interface UploadAvatarResponse {
+  avatarUrl: string;
+}
+
+export interface DeleteAvatarRequest {
+  usuarioId: string;
+}
+
+export interface DeleteAvatarResponse {
+}
+
+export interface GetAvataresRequest {
+  funcionarioIds: string[];
+}
+
+export interface AvatarFuncionario {
+  funcionarioId: string;
+  avatarUrl: string;
+}
+
+export interface GetAvataresResponse {
+  avatares: AvatarFuncionario[];
+}
+
 export interface AuthResponse {
   accessToken: string;
   refreshToken: string;
@@ -50,6 +90,10 @@ export interface UsuarioResponse {
   email: string;
   roles: string[];
   funcionarioId: string;
+  nome?: string | undefined;
+  avatarUrl?: string | undefined;
+  cargo?: string | undefined;
+  departamento?: string | undefined;
 }
 
 export const AUTH_PACKAGE_NAME = "auth";
@@ -64,6 +108,14 @@ export interface AuthServiceClient {
   criarUsuario(request: CriarUsuarioRequest): Observable<UsuarioResponse>;
 
   getUsuario(request: GetUsuarioRequest): Observable<UsuarioResponse>;
+
+  alterarSenha(request: AlterarSenhaRequest): Observable<AlterarSenhaResponse>;
+
+  uploadAvatar(request: UploadAvatarRequest): Observable<UploadAvatarResponse>;
+
+  deleteAvatar(request: DeleteAvatarRequest): Observable<DeleteAvatarResponse>;
+
+  getAvatares(request: GetAvataresRequest): Observable<GetAvataresResponse>;
 }
 
 export interface AuthServiceController {
@@ -76,11 +128,37 @@ export interface AuthServiceController {
   criarUsuario(request: CriarUsuarioRequest): Promise<UsuarioResponse> | Observable<UsuarioResponse> | UsuarioResponse;
 
   getUsuario(request: GetUsuarioRequest): Promise<UsuarioResponse> | Observable<UsuarioResponse> | UsuarioResponse;
+
+  alterarSenha(
+    request: AlterarSenhaRequest,
+  ): Promise<AlterarSenhaResponse> | Observable<AlterarSenhaResponse> | AlterarSenhaResponse;
+
+  uploadAvatar(
+    request: UploadAvatarRequest,
+  ): Promise<UploadAvatarResponse> | Observable<UploadAvatarResponse> | UploadAvatarResponse;
+
+  deleteAvatar(
+    request: DeleteAvatarRequest,
+  ): Promise<DeleteAvatarResponse> | Observable<DeleteAvatarResponse> | DeleteAvatarResponse;
+
+  getAvatares(
+    request: GetAvataresRequest,
+  ): Promise<GetAvataresResponse> | Observable<GetAvataresResponse> | GetAvataresResponse;
 }
 
 export function AuthServiceControllerMethods() {
   return function (constructor: Function) {
-    const grpcMethods: string[] = ["login", "refresh", "logout", "criarUsuario", "getUsuario"];
+    const grpcMethods: string[] = [
+      "login",
+      "refresh",
+      "logout",
+      "criarUsuario",
+      "getUsuario",
+      "alterarSenha",
+      "uploadAvatar",
+      "deleteAvatar",
+      "getAvatares",
+    ];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);
       GrpcMethod("AuthService", method)(constructor.prototype[method], method, descriptor);

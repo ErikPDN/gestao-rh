@@ -8,6 +8,13 @@ import {
   Res,
   UseGuards,
   Req,
+  Patch,
+  UseInterceptors,
+  UploadedFile,
+  ParseFilePipe,
+  MaxFileSizeValidator,
+  FileTypeValidator,
+  Delete,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AuthenticationService } from './authentication-service.service.js';
@@ -27,7 +34,12 @@ import {
   Role,
   UsuarioResponse,
 } from '@app/contracts';
-import type { JwtPayload } from '@app/contracts';
+import { FileInterceptor } from '@nestjs/platform-express';
+import type { AlterarSenhaDto, JwtPayload } from '@app/contracts';
+import {
+  DeleteAvatarResponse,
+  UploadAvatarResponse,
+} from '@app/contracts/auth/grpc/proto/auth.js';
 
 @Controller('auth')
 export class AuthenticationController {
@@ -89,6 +101,46 @@ export class AuthenticationController {
   @Get('me')
   async getUsuario(@CurrentUser() user: JwtPayload): Promise<UsuarioResponse> {
     return await this.authenticationService.getUsuario(user.sub);
+  }
+
+  @Post('me/avatar')
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: 2 * 1024 * 1024 } }),
+  )
+  async uploadAvatar(
+    @CurrentUser() user: JwtPayload,
+    @UploadedFile(
+      new ParseFilePipe({
+        validators: [
+          new MaxFileSizeValidator({ maxSize: 2 * 1024 * 1024 }),
+          new FileTypeValidator({ fileType: /^image\/(jpeg|png|webp)$/ }),
+        ],
+      }),
+    )
+    file: Express.Multer.File,
+  ): Promise<UploadAvatarResponse> {
+    return this.authenticationService.uploadAvatar(user.sub, file);
+  }
+
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Delete('me/avatar')
+  async deleteAvatar(
+    @CurrentUser() user: JwtPayload,
+  ): Promise<DeleteAvatarResponse> {
+    return this.authenticationService.deleteAvatar(user.sub);
+  }
+
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Patch('senha')
+  async alterarSenha(
+    @CurrentUser() user: JwtPayload,
+    @Body() body: AlterarSenhaDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    await this.authenticationService.alterarSenha(user.sub, body);
+
+    // as sessoes foram invalidadas, o refresh token atual deve ser removido do cookie
+    res.clearCookie(REFRESH_TOKEN_COOKIE, { path: '/auth' });
   }
 
   private setRefreshTokenCookie(res: Response, refreshToken: string) {
