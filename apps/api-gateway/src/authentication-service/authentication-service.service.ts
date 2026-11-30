@@ -42,7 +42,7 @@ export class AuthenticationService implements OnModuleInit {
   }
 
   alterarSenha(id: string, dto: AlterarSenhaDto) {
-    return firstValueFrom(this.authService.alterarSenha({ id, ...dto }));
+    return firstValueFrom(this.authService.alterarSenha({ ...dto, id }));
   }
 
   uploadAvatar(usuarioId: string, file: Express.Multer.File) {

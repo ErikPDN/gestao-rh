@@ -33,9 +33,10 @@ import {
   LoginDto,
   Role,
   UsuarioResponse,
+  AlterarSenhaDto,
 } from '@app/contracts';
 import { FileInterceptor } from '@nestjs/platform-express';
-import type { AlterarSenhaDto, JwtPayload } from '@app/contracts';
+import type { JwtPayload } from '@app/contracts';
 import {
   DeleteAvatarResponse,
   UploadAvatarResponse,

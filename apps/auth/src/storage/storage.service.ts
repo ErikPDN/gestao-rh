@@ -21,6 +21,9 @@ export class StorageService {
       endpoint: config.getOrThrow<string>('MINIO_ENDPOINT'),
       region: 'us-east-1',
       forcePathStyle: true,
+      // o Cloud Storage não aceita os checksums que o SDK envia por padrão
+      requestChecksumCalculation: 'WHEN_REQUIRED',
+      responseChecksumValidation: 'WHEN_REQUIRED',
       credentials: {
         accessKeyId: config.getOrThrow<string>('MINIO_ACCESS_KEY'),
         secretAccessKey: config.getOrThrow<string>('MINIO_SECRET_KEY'),

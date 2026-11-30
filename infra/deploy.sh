@@ -29,8 +29,8 @@ gcloud run deploy funcionarios --image "$REGISTRY/funcionarios:$TAG" "${COMMON[@
   --set-secrets "DB_PASSWORD_FUNCIONARIO=db-password:latest"
 
 gcloud run deploy auth --image "$REGISTRY/auth:$TAG" "${COMMON[@]}" "${GRPC[@]}" \
-  --set-env-vars "GRPC_CREDENTIALS=true,AUTH_GRPC_URL=0.0.0.0:8080,FUNCIONARIO_GRPC_URL=$(host funcionarios):443,DB_HOST_AUTH=/cloudsql/$SQL_CONN,DB_PORT_AUTH=5432,DB_USERNAME_AUTH=postgres,DB_AUTH=gestao_rh_auth,JWT_ACCESS_TTL=900,REFRESH_TOKEN_TTL=604800,REFRESH_TOKEN_ABSOLUTE_TTL=2592000" \
-  --set-secrets "DB_PASSWORD_AUTH=db-password:latest,JWT_PRIVATE_KEY_BASE64=jwt-private-key:latest"
+  --set-env-vars "GRPC_CREDENTIALS=true,AUTH_GRPC_URL=0.0.0.0:8080,FUNCIONARIO_GRPC_URL=$(host funcionarios):443,DB_HOST_AUTH=/cloudsql/$SQL_CONN,DB_PORT_AUTH=5432,DB_USERNAME_AUTH=postgres,DB_AUTH=gestao_rh_auth,JWT_ACCESS_TTL=900,REFRESH_TOKEN_TTL=604800,REFRESH_TOKEN_ABSOLUTE_TTL=2592000,MINIO_ENDPOINT=https://storage.googleapis.com,MINIO_BUCKET_NAME=$AVATAR_BUCKET" \
+  --set-secrets "DB_PASSWORD_AUTH=db-password:latest,JWT_PRIVATE_KEY_BASE64=jwt-private-key:latest,MINIO_ACCESS_KEY=storage-access-key:latest,MINIO_SECRET_KEY=storage-secret-key:latest"
 
 gcloud run deploy api-gateway --image "$REGISTRY/api-gateway:$TAG" "${COMMON[@]}" \
   --set-env-vars "GRPC_CREDENTIALS=true,FRONTEND_URL=$FRONTEND_URL,REFRESH_TOKEN_TTL=604800,DEPARTAMENTO_GRPC_URL=$(host departamentos):443,FUNCIONARIO_GRPC_URL=$(host funcionarios):443,AUTH_GRPC_URL=$(host auth):443" \
