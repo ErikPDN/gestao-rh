@@ -3,16 +3,10 @@ import {
   FUNCIONARIO_SERVICE_NAME,
   FuncionarioServiceClient,
 } from '@app/contracts';
-import {
-  HttpException,
-  HttpStatus,
-  Inject,
-  Injectable,
-  OnModuleInit,
-} from '@nestjs/common';
+import { toRpcException } from '@app/common';
+import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
 import type { ClientGrpc } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs/internal/firstValueFrom';
-import { ServiceError, status } from '@grpc/grpc-js';
 
 @Injectable()
 export class FuncionarioClientService implements OnModuleInit {
@@ -34,13 +28,7 @@ export class FuncionarioClientService implements OnModuleInit {
         this.funcionarioService.getFuncionario({ id }),
       );
     } catch (err) {
-      const error = err as ServiceError;
-      throw new HttpException(
-        error.details ?? 'Internal Server Error',
-        error.code === status.NOT_FOUND
-          ? HttpStatus.NOT_FOUND
-          : HttpStatus.INTERNAL_SERVER_ERROR,
-      );
+      throw toRpcException(err);
     }
   }
 }
