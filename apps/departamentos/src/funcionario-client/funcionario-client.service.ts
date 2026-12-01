@@ -3,15 +3,9 @@ import {
   FUNCIONARIO_SERVICE_NAME,
   FuncionarioServiceClient,
 } from '@app/contracts';
-import {
-  Injectable,
-  OnModuleInit,
-  Inject,
-  HttpException,
-  HttpStatus,
-} from '@nestjs/common';
+import { toRpcException } from '@app/common';
+import { Injectable, OnModuleInit, Inject } from '@nestjs/common';
 import type { ClientGrpc } from '@nestjs/microservices';
-import { ServiceError, status } from '@grpc/grpc-js';
 import { firstValueFrom } from 'rxjs';
 
 @Injectable()
@@ -34,13 +28,7 @@ export class FuncionarioClientService implements OnModuleInit {
         this.funcionarioService.getFuncionario({ id }),
       );
     } catch (err) {
-      const error = err as ServiceError;
-      throw new HttpException(
-        error.details ?? 'Internal Server Error',
-        error.code === status.NOT_FOUND
-          ? HttpStatus.NOT_FOUND
-          : HttpStatus.INTERNAL_SERVER_ERROR,
-      );
+      throw toRpcException(err);
     }
   }
 
@@ -50,11 +38,7 @@ export class FuncionarioClientService implements OnModuleInit {
         this.funcionarioService.getFuncionarios({ funcionarioIds }),
       );
     } catch (err) {
-      const error = err as ServiceError;
-      throw new HttpException(
-        error.details ?? 'Internal Server Error',
-        HttpStatus.INTERNAL_SERVER_ERROR,
-      );
+      throw toRpcException(err);
     }
   }
 
@@ -64,13 +48,7 @@ export class FuncionarioClientService implements OnModuleInit {
         this.funcionarioService.contarPorDepartamento({ departamentoIds }),
       );
     } catch (err) {
-      const error = err as ServiceError;
-      throw new HttpException(
-        error.details ?? 'Internal Server Error',
-        error.code === status.NOT_FOUND
-          ? HttpStatus.NOT_FOUND
-          : HttpStatus.INTERNAL_SERVER_ERROR,
-      );
+      throw toRpcException(err);
     }
   }
 
@@ -80,13 +58,7 @@ export class FuncionarioClientService implements OnModuleInit {
         this.funcionarioService.contarPorCargo({ cargoIds }),
       );
     } catch (err) {
-      const error = err as ServiceError;
-      throw new HttpException(
-        error.details ?? 'Internal Server Error',
-        error.code === status.NOT_FOUND
-          ? HttpStatus.NOT_FOUND
-          : HttpStatus.INTERNAL_SERVER_ERROR,
-      );
+      throw toRpcException(err);
     }
   }
 }

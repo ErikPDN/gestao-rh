@@ -1,10 +1,9 @@
 import { NestFactory } from '@nestjs/core';
 import { AuthModule } from './auth.module.js';
-import { ValidationPipe } from '@nestjs/common';
 import { MicroserviceOptions, Transport } from '@nestjs/microservices';
 import { join } from 'path';
 import { AUTH_PACKAGE_NAME } from '@app/contracts/auth/index.js';
-import { GRPC_LOADER_OPTIONS } from '@app/common/grpc/grpc-loader.js';
+import { GRPC_LOADER_OPTIONS, HttpToRpcExceptionFilter } from '@app/common';
 
 async function bootstrap() {
   const url = process.env.AUTH_GRPC_URL ?? 'localhost:50053';
@@ -22,13 +21,7 @@ async function bootstrap() {
     },
   );
 
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-    }),
-  );
+  app.useGlobalFilters(new HttpToRpcExceptionFilter());
 
   await app.listen();
   console.log(`Auth (gRPC) está rodando em: ${url}`);
