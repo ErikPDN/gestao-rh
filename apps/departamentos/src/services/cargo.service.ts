@@ -99,7 +99,10 @@ export class CargoService {
     const contagens = await this.contarFuncionarios(cargos.map((c) => c.id));
 
     return cargos.map((cargo) =>
-      this.toCargoResult(cargo, contagens.get(cargo.id) ?? 0),
+      this.toCargoResult(
+        cargo,
+        contagens ? (contagens.get(cargo.id) ?? 0) : undefined,
+      ),
     );
   }
 
@@ -164,7 +167,7 @@ export class CargoService {
 
   private async contarFuncionarios(
     ids: string[],
-  ): Promise<Map<string, number>> {
+  ): Promise<Map<string, number> | undefined> {
     if (ids.length === 0) return new Map();
     try {
       const { contagens } = await this.funcionarioClient.contarPorCargo(ids);
@@ -175,7 +178,7 @@ export class CargoService {
       this.logger.warn(
         `Falha ao contar funcionários por cargo: ${(err as Error).message}`,
       );
-      return new Map();
+      return undefined;
     }
   }
 

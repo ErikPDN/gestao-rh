@@ -134,7 +134,9 @@ export class DepartamentoService {
         this.toDepartamentoResult(
           departamento,
           cargosAtivosMap.get(departamento.id) ?? 0,
-          funcionariosMap.get(departamento.id) ?? 0,
+          funcionariosMap
+            ? (funcionariosMap.get(departamento.id) ?? 0)
+            : undefined,
         ),
       ),
       total,
@@ -279,7 +281,7 @@ export class DepartamentoService {
 
   private async contarFuncionarios(
     ids: string[],
-  ): Promise<Map<string, number>> {
+  ): Promise<Map<string, number> | undefined> {
     if (ids.length === 0) return new Map();
 
     try {
@@ -292,7 +294,7 @@ export class DepartamentoService {
       this.logger.warn(
         `Falha ao contar funcionários por departamento: ${(err as Error).message}`,
       );
-      return new Map();
+      return undefined;
     }
   }
 
