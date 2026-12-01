@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { Cargo } from '../entities/cargo.entity.js';
@@ -14,6 +15,8 @@ import { FuncionarioClientService } from '../funcionario-client/funcionario-clie
 
 @Injectable()
 export class CargoService {
+  private readonly logger = new Logger(CargoService.name);
+
   constructor(
     @InjectRepository(Cargo)
     private cargoRepository: Repository<Cargo>,
@@ -168,7 +171,10 @@ export class CargoService {
       return new Map(
         contagens.map((c) => [c.cargoId, c.quantidadeFuncionarios]),
       );
-    } catch {
+    } catch (err) {
+      this.logger.warn(
+        `Falha ao contar funcionários por cargo: ${(err as Error).message}`,
+      );
       return new Map();
     }
   }

@@ -6,6 +6,7 @@ import { ConfigService } from '@nestjs/config';
 import { join } from 'path';
 import { grpcCredentials } from '@app/common/grpc/grpc-credentials.js';
 import { GRPC_LOADER_OPTIONS } from '@app/common/grpc/grpc-loader.js';
+import { grpcChannelOptions } from '@app/common/grpc/grpc-service-config.js';
 @Module({
   imports: [
     ClientsModule.registerAsync([
@@ -19,6 +20,10 @@ import { GRPC_LOADER_OPTIONS } from '@app/common/grpc/grpc-loader.js';
             url: configService.getOrThrow<string>('DEPARTAMENTO_GRPC_URL'),
             credentials: grpcCredentials(),
             loader: GRPC_LOADER_OPTIONS,
+            channelOptions: grpcChannelOptions(
+              'departamento.DepartamentoService',
+              10,
+            ),
           },
         }),
         inject: [ConfigService],

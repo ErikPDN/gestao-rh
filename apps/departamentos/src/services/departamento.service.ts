@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -22,6 +23,8 @@ import { ILike } from 'typeorm';
 
 @Injectable()
 export class DepartamentoService {
+  private readonly logger = new Logger(DepartamentoService.name);
+
   constructor(
     @InjectRepository(Departamento)
     private departamentoRepository: Repository<Departamento>,
@@ -285,7 +288,10 @@ export class DepartamentoService {
       return new Map(
         contagens.map((c) => [c.departamentoId, c.quantidadeFuncionarios]),
       );
-    } catch {
+    } catch (err) {
+      this.logger.warn(
+        `Falha ao contar funcionários por departamento: ${(err as Error).message}`,
+      );
       return new Map();
     }
   }
@@ -298,7 +304,10 @@ export class DepartamentoService {
     try {
       const { data } = await this.funcionarioClient.getFuncionarios([gestorId]);
       return data[0]?.cargo;
-    } catch {
+    } catch (err) {
+      this.logger.warn(
+        `Falha ao buscar o cargo do gestor: ${(err as Error).message}`,
+      );
       return undefined;
     }
   }

@@ -6,6 +6,7 @@ import { ClientsModule, Transport } from '@nestjs/microservices';
 import { FUNCIONARIO_PACKAGE_NAME } from '@app/contracts';
 import { grpcCredentials } from '@app/common/grpc/grpc-credentials.js';
 import { GRPC_LOADER_OPTIONS } from '@app/common/grpc/grpc-loader.js';
+import { grpcChannelOptions } from '@app/common/grpc/grpc-service-config.js';
 import { AuthenticationModule } from '../authentication-service/authentication-service.module.js';
 
 @Module({
@@ -26,6 +27,10 @@ import { AuthenticationModule } from '../authentication-service/authentication-s
             url: configService.getOrThrow<string>('FUNCIONARIO_GRPC_URL'),
             credentials: grpcCredentials(),
             loader: GRPC_LOADER_OPTIONS,
+            channelOptions: grpcChannelOptions(
+              'funcionario.FuncionarioService',
+              25,
+            ),
           },
         }),
         inject: [ConfigService],

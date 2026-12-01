@@ -2,8 +2,10 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { isIndisponivel } from '@app/common';
 import { Funcionario } from './entities/funcionario.entity.js';
 import { ILike, In, IsNull, Not, Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -23,6 +25,8 @@ import { DepartamentoClientService } from './departamento-client/departamento-cl
 
 @Injectable()
 export class FuncionarioService {
+  private readonly logger = new Logger(FuncionarioService.name);
+
   constructor(
     @InjectRepository(Funcionario)
     private funcionarioRepository: Repository<Funcionario>,
@@ -76,13 +80,7 @@ export class FuncionarioService {
     ];
     const cargosIds = [...new Set(funcionarios.map((f) => f.cargoId))];
 
-    const [departamentos, cargos] = await Promise.all([
-      this.departamentoClient.getDepartamentos(departamentosIds),
-      this.departamentoClient.getCargos(cargosIds),
-    ]);
-
-    const departamentoPorId = new Map(departamentos.map((d) => [d.id, d]));
-    const cargoPorId = new Map(cargos.map((c) => [c.id, c]));
+    const nomes = await this.buscarNomes(departamentosIds, cargosIds);
 
     const totalPages = Math.ceil(total / limit);
 
@@ -90,8 +88,8 @@ export class FuncionarioService {
       data: funcionarios.map((f) =>
         this.toFuncionarioResponse(
           f,
-          departamentoPorId.get(f.departamentoId)?.nome ?? '',
-          cargoPorId.get(f.cargoId)?.nome ?? '',
+          nomes.departamentos.get(f.departamentoId) ?? '',
+          nomes.cargos.get(f.cargoId) ?? '',
         ),
       ),
       total,
@@ -114,18 +112,15 @@ export class FuncionarioService {
       throw new NotFoundException(`Funcionário com id ${id} não encontrado`);
     }
 
-    const [departamento, cargo] = await Promise.all([
-      this.departamentoClient.getDepartamento(funcionario.departamentoId),
-      this.departamentoClient.getCargo(
-        funcionario.cargoId,
-        funcionario.departamentoId,
-      ),
-    ]);
+    const nomes = await this.buscarNomes(
+      [funcionario.departamentoId],
+      [funcionario.cargoId],
+    );
 
     return this.toFuncionarioResponse(
       funcionario,
-      departamento?.nome ?? '',
-      cargo?.nome ?? '',
+      nomes.departamentos.get(funcionario.departamentoId) ?? '',
+      nomes.cargos.get(funcionario.cargoId) ?? '',
     );
   }
 
@@ -168,13 +163,7 @@ export class FuncionarioService {
       ...new Set(adimitidosRecentemente.map((f) => f.cargoId)),
     ];
 
-    const [departamentos, cargos] = await Promise.all([
-      this.departamentoClient.getDepartamentos(departamentosIds),
-      this.departamentoClient.getCargos(cargosIds),
-    ]);
-
-    const departamentoPorId = new Map(departamentos.map((d) => [d.id, d]));
-    const cargoPorId = new Map(cargos.map((c) => [c.id, c]));
+    const nomes = await this.buscarNomes(departamentosIds, cargosIds);
 
     return {
       ativos,
@@ -182,14 +171,14 @@ export class FuncionarioService {
       folhaSalarialMensal: Number(somaSalarios?.folhaSalarialMensal ?? 0),
       funcionariosPorDepartamento: porDepartamentoRaw.map((row) => ({
         departamentoId: row.departamentoId,
-        departamentoNome: departamentoPorId.get(row.departamentoId)?.nome ?? '',
+        departamentoNome: nomes.departamentos.get(row.departamentoId) ?? '',
         quantidadeFuncionarios: Number(row.quantidadeFuncionarios),
       })),
       admissoesRecentes: adimitidosRecentemente.map((f) => ({
         funcionarioId: f.id,
         funcionarioNome: f.nome,
-        departamentoNome: departamentoPorId.get(f.departamentoId)?.nome ?? '',
-        cargoNome: cargoPorId.get(f.cargoId)?.nome ?? '',
+        departamentoNome: nomes.departamentos.get(f.departamentoId) ?? '',
+        cargoNome: nomes.cargos.get(f.cargoId) ?? '',
         dataAdmissao: f.dataAdmissao,
       })),
     };
@@ -377,6 +366,29 @@ export class FuncionarioService {
       cargoId: row.cargoId,
       quantidadeFuncionarios: Number(row.quantidadeFuncionarios),
     }));
+  }
+
+  // nas leituras, os funcionários são retornados mesmo sem os nomes
+  private async buscarNomes(departamentoIds: string[], cargoIds: string[]) {
+    try {
+      const [departamentos, cargos] = await Promise.all([
+        this.departamentoClient.getDepartamentos(departamentoIds),
+        this.departamentoClient.getCargos(cargoIds),
+      ]);
+
+      return {
+        departamentos: new Map(departamentos.map((d) => [d.id, d.nome])),
+        cargos: new Map(cargos.map((c) => [c.id, c.nome])),
+      };
+    } catch (err) {
+      if (!isIndisponivel(err)) throw err;
+
+      this.logger.warn('departamentos indisponível: respondendo sem os nomes');
+      return {
+        departamentos: new Map<string, string>(),
+        cargos: new Map<string, string>(),
+      };
+    }
   }
 
   private validarDatas(dataNascimento: Date, dataAdmissao: Date): void {

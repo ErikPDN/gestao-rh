@@ -7,6 +7,7 @@ import { AUTH_PACKAGE_NAME } from '@app/contracts';
 import { join } from 'path';
 import { grpcCredentials } from '@app/common/grpc/grpc-credentials.js';
 import { GRPC_LOADER_OPTIONS } from '@app/common/grpc/grpc-loader.js';
+import { grpcChannelOptions } from '@app/common/grpc/grpc-service-config.js';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { GRPC_LOADER_OPTIONS } from '@app/common/grpc/grpc-loader.js';
             url: configService.getOrThrow<string>('AUTH_GRPC_URL'),
             credentials: grpcCredentials(),
             loader: GRPC_LOADER_OPTIONS,
+            channelOptions: grpcChannelOptions('auth.AuthService', 25),
           },
         }),
         inject: [ConfigService],
