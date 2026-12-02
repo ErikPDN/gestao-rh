@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -22,6 +23,8 @@ import { ILike } from 'typeorm';
 
 @Injectable()
 export class DepartamentoService {
+  private readonly logger = new Logger(DepartamentoService.name);
+
   constructor(
     @InjectRepository(Departamento)
     private departamentoRepository: Repository<Departamento>,
@@ -131,7 +134,9 @@ export class DepartamentoService {
         this.toDepartamentoResult(
           departamento,
           cargosAtivosMap.get(departamento.id) ?? 0,
-          funcionariosMap.get(departamento.id) ?? 0,
+          funcionariosMap
+            ? (funcionariosMap.get(departamento.id) ?? 0)
+            : undefined,
         ),
       ),
       total,
@@ -276,7 +281,7 @@ export class DepartamentoService {
 
   private async contarFuncionarios(
     ids: string[],
-  ): Promise<Map<string, number>> {
+  ): Promise<Map<string, number> | undefined> {
     if (ids.length === 0) return new Map();
 
     try {
@@ -285,8 +290,11 @@ export class DepartamentoService {
       return new Map(
         contagens.map((c) => [c.departamentoId, c.quantidadeFuncionarios]),
       );
-    } catch {
-      return new Map();
+    } catch (err) {
+      this.logger.warn(
+        `Falha ao contar funcionários por departamento: ${(err as Error).message}`,
+      );
+      return undefined;
     }
   }
 
@@ -298,7 +306,10 @@ export class DepartamentoService {
     try {
       const { data } = await this.funcionarioClient.getFuncionarios([gestorId]);
       return data[0]?.cargo;
-    } catch {
+    } catch (err) {
+      this.logger.warn(
+        `Falha ao buscar o cargo do gestor: ${(err as Error).message}`,
+      );
       return undefined;
     }
   }

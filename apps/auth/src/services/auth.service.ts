@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { isIndisponivel } from '@app/common';
 import { TokenService } from './token.service.js';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Usuario } from '../entities/usuario.entity.js';
@@ -25,6 +26,7 @@ import { StorageService } from '../storage/storage.service.js';
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
   private readonly dummyHash = argon2.hash(randomUUID());
 
   constructor(
@@ -183,11 +185,9 @@ export class AuthService {
     let funcionario: FuncionarioResponse | undefined;
 
     if (usuario.funcionarioId) {
-      funcionario = await this.funcionarioClient.getFuncionario(
-        usuario.funcionarioId,
-      );
+      funcionario = await this.buscarFuncionario(usuario.funcionarioId);
 
-      if (funcionario.dataDemissao) {
+      if (funcionario?.dataDemissao) {
         throw this.error(
           status.FAILED_PRECONDITION,
           'Funcionário está desligado e não pode ter usuário',
@@ -314,9 +314,7 @@ export class AuthService {
 
     let funcionario: FuncionarioResponse | undefined;
     if (usuario.funcionarioId) {
-      funcionario = await this.funcionarioClient.getFuncionario(
-        usuario.funcionarioId,
-      );
+      funcionario = await this.buscarFuncionario(usuario.funcionarioId);
     }
 
     return {
@@ -325,6 +323,17 @@ export class AuthService {
       expiresIn: this.tokenService.accessTtlSeconds,
       usuario: await this.toUsuarioResponse(usuario, funcionario),
     };
+  }
+
+  private async buscarFuncionario(id: string) {
+    try {
+      return await this.funcionarioClient.getFuncionario(id);
+    } catch (err) {
+      if (!isIndisponivel(err)) throw err;
+
+      this.logger.warn('funcionarios indisponível: respondendo sem os dados');
+      return undefined;
+    }
   }
 
   private async toUsuarioResponse(

@@ -9,3 +9,10 @@ export const toRpcException = (err: unknown): RpcException => {
     message: details ?? 'Erro interno do servidor.',
   });
 };
+
+export const isIndisponivel = (err: unknown): boolean => {
+  if (!(err instanceof RpcException)) return false;
+
+  const { code } = err.getError() as { code?: status };
+  return code === status.UNAVAILABLE || code === status.DEADLINE_EXCEEDED;
+};
