@@ -304,23 +304,24 @@ export class FuncionarioService {
       throw new NotFoundException(`Funcionário com id ${id} não encontrado`);
     }
 
-    this.funcionarioRepository.merge(funcionario, { dataDemissao: new Date() });
-    const funcionarioSalvo = await this.funcionarioRepository.save(funcionario);
+    await this.departamentoClient.removerGestor(funcionario.id);
 
-    await this.departamentoClient.removerGestor(funcionarioSalvo.id);
+    if (!funcionario.dataDemissao) {
+      this.funcionarioRepository.merge(funcionario, {
+        dataDemissao: new Date(),
+      });
+      await this.funcionarioRepository.save(funcionario);
+    }
 
-    const [departamento, cargo] = await Promise.all([
-      this.departamentoClient.getDepartamento(funcionarioSalvo.departamentoId),
-      this.departamentoClient.getCargo(
-        funcionarioSalvo.cargoId,
-        funcionarioSalvo.departamentoId,
-      ),
-    ]);
+    const nomes = await this.buscarNomes(
+      [funcionario.departamentoId],
+      [funcionario.cargoId],
+    );
 
     return this.toFuncionarioResponse(
-      funcionarioSalvo,
-      departamento?.nome ?? '',
-      cargo?.nome ?? '',
+      funcionario,
+      nomes.departamentos.get(funcionario.departamentoId) ?? '',
+      nomes.cargos.get(funcionario.cargoId) ?? '',
     );
   }
 
