@@ -17,22 +17,22 @@ Requer `gcloud` autenticado, `jq` e o Cloud SQL ligado.
 O Cloud Run não permite "parar" um serviço. O `derrubar.sh` aponta todos que chamam o
 microsserviço para `localhost:1`, onde nada escuta. Para eles, o serviço está fora do ar.
 
-| Derrubado | Serviços alterados |
-|---|---|
-| `funcionarios` | `api-gateway`, `auth`, `departamentos` |
-| `departamentos` | `api-gateway`, `funcionarios` |
-| `auth` | `api-gateway` |
+| Derrubado       | Serviços alterados                     |
+| --------------- | -------------------------------------- |
+| `funcionarios`  | `api-gateway`, `auth`, `departamentos` |
+| `departamentos` | `api-gateway`, `funcionarios`          |
+| `auth`          | `api-gateway`                          |
 
 Cada serviço alterado ganha uma revisão nova, o que leva alguns segundos. Na apresentação,
 rode o comando um pouco antes e recarregue a página (exceto no teste do `auth`, ver abaixo).
 
 ## O que esperar no site
 
-| Derrubado | Continua funcionando | Falha ou fica indisponível |
-|---|---|---|
-| `funcionarios` | Login; dashboard parcial; telas de departamentos | Números de funcionários no dashboard; tela de funcionários; contagem de funcionários por cargo e departamento; cargo do gestor; nome e cargo do usuário logado |
-| `departamentos` | Login; dashboard parcial; lista de funcionários | Números de departamentos no dashboard; telas de departamentos; nomes de departamento e cargo dos funcionários; cadastro e edição de funcionários que dependem de validar departamento ou cargo |
-| `auth` | Para quem já está logado: dashboard, funcionários e departamentos, por até 15 min | Login; renovação do token; perfil, troca de senha e fotos; criação de usuário |
+| Derrubado       | Continua funcionando                                                              | Falha ou fica indisponível                                                                                                                                                                     |
+| --------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `funcionarios`  | Login; dashboard parcial; telas de departamentos                                  | Números de funcionários no dashboard; tela de funcionários; contagem de funcionários por cargo e departamento; cargo do gestor; nome e cargo do usuário logado                                 |
+| `departamentos` | Login; dashboard parcial; lista de funcionários                                   | Números de departamentos no dashboard; telas de departamentos; nomes de departamento e cargo dos funcionários; cadastro e edição de funcionários que dependem de validar departamento ou cargo |
+| `auth`          | Para quem já está logado: dashboard, funcionários e departamentos, por até 15 min | Login; renovação do token; perfil, troca de senha e fotos; criação de usuário                                                                                                                  |
 
 Derrubando `funcionarios` **e** `departamentos` juntos, o dashboard responde `503`
 ("Serviço temporariamente indisponível."). Fora esse caso, derrube um por vez.
@@ -58,7 +58,7 @@ O gateway valida o JWT sozinho, com a chave pública, por isso a sessão sobrevi
 ## Evidências nos logs
 
 Abra o [Explorador de registros](https://console.cloud.google.com/logs/query?project=sd-ufg-2026),
-execute a consulta abaixo e ligue o streaming (*Stream logs*) para ver as linhas ao vivo:
+execute a consulta abaixo e ligue o streaming (_Stream logs_) para ver as linhas ao vivo:
 
 ```
 resource.type="cloud_run_revision"
@@ -72,16 +72,11 @@ Para limitar a alguns serviços, acrescente, por exemplo,
 Procure nos logs de quem **chama** o serviço derrubado, e navegue no site para gerar tráfego.
 Mensagens esperadas:
 
-| Serviço | Mensagem |
-|---|---|
-| `api-gateway` | `funcionarios indisponível: dashboard sem dados de funcionários` |
-| `api-gateway` | `departamentos indisponível: dashboard sem dados de departamentos` |
-| `api-gateway` | `Falha ao buscar avatares` |
-| `funcionarios` | `departamentos indisponível: respondendo sem os nomes` |
-| `auth` | `funcionarios indisponível: respondendo sem os dados` |
+| Serviço         | Mensagem                                                                              |
+| --------------- | ------------------------------------------------------------------------------------- |
+| `api-gateway`   | `funcionarios indisponível: dashboard sem dados de funcionários`                      |
+| `api-gateway`   | `departamentos indisponível: dashboard sem dados de departamentos`                    |
+| `api-gateway`   | `Falha ao buscar avatares`                                                            |
+| `funcionarios`  | `departamentos indisponível: respondendo sem os nomes`                                |
+| `auth`          | `funcionarios indisponível: respondendo sem os dados`                                 |
 | `departamentos` | `Falha ao contar funcionários por departamento` / `Falha ao buscar o cargo do gestor` |
-
-## Antes de apresentar
-
-Os comportamentos acima vêm da leitura do código e **ainda precisam de um ensaio**. Anote o
-que observar e ajuste este documento se algo for diferente.
