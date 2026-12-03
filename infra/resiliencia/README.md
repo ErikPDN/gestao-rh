@@ -57,7 +57,19 @@ O gateway valida o JWT sozinho, com a chave pública, por isso a sessão sobrevi
 
 ## Evidências nos logs
 
-No Cloud Logging, use o filtro `resource.type="cloud_run_revision"` e `severity>=WARNING`.
+Abra o [Explorador de registros](https://console.cloud.google.com/logs/query?project=sd-ufg-2026),
+execute a consulta abaixo e ligue o streaming (*Stream logs*) para ver as linhas ao vivo:
+
+```
+resource.type="cloud_run_revision"
+textPayload:"WARN"
+```
+
+Para limitar a alguns serviços, acrescente, por exemplo,
+`resource.labels.service_name=("api-gateway" OR "funcionarios")`. Não filtre por
+`severity`: os avisos do Nest são texto comum, sem severidade no Cloud Logging.
+
+Procure nos logs de quem **chama** o serviço derrubado, e navegue no site para gerar tráfego.
 Mensagens esperadas:
 
 | Serviço | Mensagem |
